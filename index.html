@@ -120,7 +120,7 @@ button:disabled {
     background: #334155;
     border-radius: 10px;
     overflow: hidden;
-    margin: 12px 0;
+    margin: 12px 0 20px;
 }
 
 .progress-bar {
@@ -175,12 +175,14 @@ button:disabled {
     overflow-wrap: anywhere;
 }
 
+/* 최종 결과 */
 .final-result {
     background: #172554;
     border: 2px solid #6366f1;
     border-radius: 14px;
     padding: 24px;
-    margin-top: 25px;
+    margin-bottom: 25px;
+    animation: appear 0.4s ease;
 }
 
 .final-result h2 {
@@ -219,7 +221,6 @@ button:disabled {
     font-size: 13px;
     margin-top: 10px;
 }
-
 </style>
 </head>
 
@@ -265,19 +266,15 @@ button:disabled {
         </button>
 
         <p class="note">
-            ※ 외국어 번역 횟수만큼 번역한 뒤 마지막에 한국어로 돌아옵니다.
-            번역에 실패한 언어는 다른 언어로 변경하여 재시도합니다.
+            ※ 설정한 횟수만큼 외국어로 번역한 뒤
+            마지막에 한국어로 다시 번역합니다.
+            번역 실패 시 다른 언어를 선택하여 재시도합니다.
         </p>
 
     </div>
 
-    <div id="status" class="status"></div>
 
-    <div class="progress-container">
-        <div id="progressBar" class="progress-bar"></div>
-    </div>
-
-    <div id="results" class="results"></div>
+    <!-- 최종 한국어 결과: 맨 위에 표시 -->
 
     <div id="finalResult" class="final-result hidden">
 
@@ -287,7 +284,22 @@ button:disabled {
 
     </div>
 
+
+    <!-- 번역 진행 상태 -->
+
+    <div id="status" class="status"></div>
+
+    <div class="progress-container">
+        <div id="progressBar" class="progress-bar"></div>
+    </div>
+
+
+    <!-- 단계별 번역 결과 -->
+
+    <div id="results" class="results"></div>
+
 </div>
+
 
 <script>
 
@@ -356,7 +368,6 @@ const languages = [
     { code: "km", name: "크메르어" },
     { code: "rw", name: "키냐르완다어" },
     { code: "gom", name: "콘카니어" },
-    { code: "ko", name: "한국어" },
     { code: "ku", name: "쿠르드어" },
     { code: "ky", name: "키르기스어" },
     { code: "lo", name: "라오어" },
@@ -421,14 +432,15 @@ const languages = [
 
 ];
 
-// 한국어
+
+// 한국어는 외국어 후보 목록에서 제외
 const korean = {
     code: "ko",
     name: "한국어"
 };
 
 document.getElementById("languageCount").textContent =
-    `현재 등록된 언어: ${languages.length}개`;
+    `등록된 외국어 후보: ${languages.length}개`;
 
 
 // ==========================================
@@ -439,13 +451,16 @@ function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-// 배열에서 무작위 요소 선택
 function randomItem(array) {
     const index = Math.floor(Math.random() * array.length);
     return array[index];
 }
 
-// 언어 선택
+
+// ==========================================
+// 3. 무작위 언어 선택
+// ==========================================
+
 function getRandomLanguage(previousCode, excludedCodes = []) {
 
     const candidates = languages.filter(lang =>
@@ -462,7 +477,7 @@ function getRandomLanguage(previousCode, excludedCodes = []) {
 
 
 // ==========================================
-// 3. Google 번역 API
+// 4. Google 번역 API 호출
 // ==========================================
 
 async function translate(text, from, to) {
@@ -482,6 +497,7 @@ async function translate(text, from, to) {
     const response = await fetch(url);
 
     if (!response.ok) {
+
         const error = new Error(
             `HTTP ${response.status}`
         );
@@ -510,7 +526,7 @@ async function translate(text, from, to) {
 
 
 // ==========================================
-// 4. 일시적 오류 재시도
+// 5. 일시적 오류 재시도
 // ==========================================
 
 async function translateWithRetry(text, from, to) {
@@ -535,7 +551,6 @@ async function translateWithRetry(text, from, to) {
                 error.status === 429 ||
                 error.status >= 500;
 
-            // 일시적 오류가 아니면 재시도하지 않음
             if (!temporaryError) {
                 throw error;
             }
@@ -547,12 +562,11 @@ async function translateWithRetry(text, from, to) {
             await sleep(1500 * attempt);
         }
     }
-
 }
 
 
 // ==========================================
-// 5. 실패한 언어를 건너뛰고 다른 언어 선택
+// 6. 실패한 언어 대신 다른 언어 선택
 // ==========================================
 
 async function translateWithAlternative(
@@ -585,7 +599,7 @@ async function translateWithAlternative(
 
             updateStatus(
                 `${from.name} → ${target.name} 번역 시도 중... ` +
-                `(언어 후보 ${attempt}/${maxLanguageAttempts})`
+                `(${attempt}/${maxLanguageAttempts})`
             );
 
             const result = await translateWithRetry(
@@ -622,7 +636,7 @@ async function translateWithAlternative(
 
 
 // ==========================================
-// 6. 결과 카드
+// 7. 번역 결과 카드 생성
 // ==========================================
 
 function addResultCard(step, from, to, text) {
@@ -645,7 +659,6 @@ function addResultCard(step, from, to, text) {
     const translationElement = document.createElement("div");
     translationElement.className = "translation";
 
-    // 사용자 입력이나 번역 결과를 HTML로 해석하지 않음
     translationElement.textContent = text;
 
     card.appendChild(stepElement);
@@ -657,7 +670,7 @@ function addResultCard(step, from, to, text) {
 
 
 // ==========================================
-// 7. 진행 상황 표시
+// 8. 진행 상황 표시
 // ==========================================
 
 function updateStatus(message) {
@@ -680,7 +693,7 @@ function updateProgress(current, total) {
 
 
 // ==========================================
-// 8. 최종 한국어 번역
+// 9. 최종 한국어 번역
 // ==========================================
 
 async function translateToKorean(text, from) {
@@ -695,7 +708,11 @@ async function translateToKorean(text, from) {
                 `최종 한국어 번역 중... (${attempt}/3)`
             );
 
-            return await translate(text, from.code, korean.code);
+            return await translate(
+                text,
+                from.code,
+                korean.code
+            );
 
         } catch (error) {
 
@@ -719,7 +736,7 @@ async function translateToKorean(text, from) {
 
 
 // ==========================================
-// 9. 연쇄 번역 시작
+// 10. 연쇄 번역 시작
 // ==========================================
 
 async function startTranslation() {
@@ -746,11 +763,9 @@ async function startTranslation() {
     const finalText =
         document.getElementById("finalText");
 
-    const progressBar =
-        document.getElementById("progressBar");
-
 
     // 입력 검사
+
     if (!inputText) {
         alert("번역할 문장을 입력하세요.");
         return;
@@ -767,6 +782,7 @@ async function startTranslation() {
 
 
     // 화면 초기화
+
     results.innerHTML = "";
 
     finalResult.classList.add("hidden");
@@ -776,15 +792,14 @@ async function startTranslation() {
     status.classList.remove("error");
     status.classList.remove("success");
 
-    progressBar.style.width = "0%";
-
+    updateProgress(0, repeatCount + 1);
 
     button.disabled = true;
-
     button.textContent = "번역 진행 중...";
 
 
-    // 현재 번역 상태
+    // 번역 상태
+
     let currentText = inputText;
 
     let previousLanguage = korean;
@@ -806,7 +821,6 @@ async function startTranslation() {
                 `${i}/${repeatCount}회 번역 준비 중...`
             );
 
-            // 직전 언어와 다른 언어를 선택
             const result = await translateWithAlternative(
                 currentText,
                 previousLanguage,
@@ -814,13 +828,12 @@ async function startTranslation() {
                 8
             );
 
-            // 번역 결과 갱신
             currentText = result.text;
 
-            // 사용한 언어 갱신
             const nextLanguage = result.language;
 
-            // 결과 카드 추가
+            // 번역 결과 카드 추가
+
             addResultCard(
                 i,
                 previousLanguage,
@@ -828,7 +841,8 @@ async function startTranslation() {
                 currentText
             );
 
-            // 다음 단계의 이전 언어 갱신
+            // 다음 단계의 언어 갱신
+
             previousLanguage = nextLanguage;
 
             updateProgress(i, totalSteps);
@@ -838,7 +852,7 @@ async function startTranslation() {
 
 
         // ------------------------------
-        // 최종 한국어 번역
+        // 마지막 한국어 번역
         // ------------------------------
 
         updateStatus(
@@ -850,7 +864,9 @@ async function startTranslation() {
             previousLanguage
         );
 
-        // 마지막 번역 카드
+
+        // 마지막 번역 카드 추가
+
         addResultCard(
             repeatCount + 1,
             previousLanguage,
@@ -865,6 +881,7 @@ async function startTranslation() {
 
         finalText.textContent = finalTranslation;
 
+        // 최종 결과 박스를 화면 맨 위에 표시
         finalResult.classList.remove("hidden");
 
         updateProgress(totalSteps, totalSteps);
@@ -874,6 +891,7 @@ async function startTranslation() {
 
         status.classList.add("success");
 
+
     } catch (error) {
 
         console.error(error);
@@ -882,6 +900,7 @@ async function startTranslation() {
             "번역 중 오류가 발생했습니다: " + error.message;
 
         status.classList.add("error");
+
 
     } finally {
 
