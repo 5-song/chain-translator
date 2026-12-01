@@ -1,0 +1,473 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>연쇄 번역기</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 30px 16px;
+    font-family: "Malgun Gothic", sans-serif;
+    background: #101827;
+    color: #f1f5f9;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+}
+
+h1 {
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    text-align: center;
+    color: #94a3b8;
+    margin-bottom: 35px;
+}
+
+.panel {
+    background: #1e293b;
+    padding: 24px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: bold;
+}
+
+textarea {
+    width: 100%;
+    height: 130px;
+    padding: 15px;
+    resize: vertical;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    background: #0f172a;
+    color: white;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+textarea:focus,
+input:focus {
+    outline: 2px solid #6366f1;
+}
+
+.settings {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-top: 20px;
+}
+
+input[type="number"] {
+    width: 85px;
+    padding: 10px;
+    border: 1px solid #475569;
+    border-radius: 7px;
+    background: #0f172a;
+    color: white;
+    font-size: 16px;
+}
+
+button {
+    width: 100%;
+    margin-top: 20px;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    background: #6366f1;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #4f46e5;
+}
+
+button:disabled {
+    background: #475569;
+    cursor: not-allowed;
+}
+
+.status {
+    text-align: center;
+    color: #a5b4fc;
+    margin: 20px 0;
+    min-height: 24px;
+}
+
+.results {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.result-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 20px;
+    animation: appear 0.3s ease;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.step {
+    color: #818cf8;
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.route {
+    font-size: 17px;
+    font-weight: bold;
+    margin-bottom: 14px;
+}
+
+.translation {
+    color: #e2e8f0;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.final-result {
+    background: #172554;
+    border: 2px solid #6366f1;
+    border-radius: 14px;
+    padding: 24px;
+    margin-top: 25px;
+}
+
+.final-result h2 {
+    color: #a5b4fc;
+    margin-top: 0;
+}
+
+.final-text {
+    font-size: 19px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.hidden {
+    display: none;
+}
+
+.error {
+    color: #fca5a5;
+}
+
+.note {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 15px;
+    line-height: 1.6;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>🌐 연쇄 번역기</h1>
+    <p class="subtitle">
+        여러 언어를 거쳐 원래의 한국어로 돌아옵니다.
+    </p>
+
+    <div class="panel">
+
+        <label for="inputText">한국어 원문</label>
+
+        <textarea
+            id="inputText"
+            placeholder="번역할 한국어 문장을 입력하세요."
+        ></textarea>
+
+        <div class="settings">
+            <label for="repeatCount">반복 횟수</label>
+
+            <input
+                type="number"
+                id="repeatCount"
+                value="5"
+                min="1"
+                max="20"
+            />
+
+            <span>회 (외국어 번역 횟수)</span>
+        </div>
+
+        <button id="startBtn" onclick="startTranslation()">
+            연쇄 번역 시작
+        </button>
+
+        <p class="note">
+            ※ 반복 횟수만큼 외국어로 번역한 뒤 마지막에 한국어로
+            다시 번역합니다.
+        </p>
+
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div id="results" class="results"></div>
+
+    <div id="finalResult" class="final-result hidden">
+        <h2>🎯 최종 한국어 번역 결과</h2>
+        <div id="finalText" class="final-text"></div>
+    </div>
+
+</div>
+
+<script>
+
+// 언어 목록
+const languages = [
+    { code: "en", name: "영어" },
+    { code: "ja", name: "일본어" },
+    { code: "zh-CN", name: "중국어(간체)" },
+    { code: "es", name: "스페인어" },
+    { code: "fr", name: "프랑스어" },
+    { code: "de", name: "독일어" },
+    { code: "ru", name: "러시아어" },
+    { code: "it", name: "이탈리아어" },
+    { code: "pt", name: "포르투갈어" },
+    { code: "vi", name: "베트남어" },
+    { code: "th", name: "태국어" },
+    { code: "id", name: "인도네시아어" },
+    { code: "ar", name: "아랍어" },
+    { code: "hi", name: "힌디어" },
+    { code: "nl", name: "네덜란드어" },
+    { code: "tr", name: "튀르키예어" }
+];
+
+// 한국어 정보
+const korean = {
+    code: "ko",
+    name: "한국어"
+};
+
+// Google 번역 API 호출
+async function translate(text, from, to) {
+
+    const params = new URLSearchParams({
+        client: "gtx",
+        sl: from,
+        tl: to,
+        dt: "t",
+        q: text
+    });
+
+    const url =
+        "https://translate.googleapis.com/translate_a/single?" +
+        params.toString();
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error(
+            `번역 API 오류: HTTP ${response.status}`
+        );
+    }
+
+    const data = await response.json();
+
+    if (!Array.isArray(data) || !Array.isArray(data[0])) {
+        throw new Error("번역 결과를 해석할 수 없습니다.");
+    }
+
+    const result = data[0]
+        .map(item => item[0] || "")
+        .join("");
+
+    if (!result) {
+        throw new Error("번역 결과가 비어 있습니다.");
+    }
+
+    return result;
+}
+
+// 이전 언어와 다른 언어 무작위 선택
+function getRandomLanguage(previousCode) {
+
+    const candidates = languages.filter(
+        lang => lang.code !== previousCode
+    );
+
+    const index = Math.floor(
+        Math.random() * candidates.length
+    );
+
+    return candidates[index];
+}
+
+// 결과 카드 추가
+function addResultCard(step, from, to, text) {
+
+    const results = document.getElementById("results");
+
+    const card = document.createElement("div");
+    card.className = "result-card";
+
+    const stepElement = document.createElement("div");
+    stepElement.className = "step";
+    stepElement.textContent = `STEP ${step}`;
+
+    const routeElement = document.createElement("div");
+    routeElement.className = "route";
+    routeElement.textContent =
+        `${from.name} → ${to.name}`;
+
+    const translationElement = document.createElement("div");
+    translationElement.className = "translation";
+    translationElement.textContent = text;
+
+    card.appendChild(stepElement);
+    card.appendChild(routeElement);
+    card.appendChild(translationElement);
+
+    results.appendChild(card);
+}
+
+// 연쇄 번역 시작
+async function startTranslation() {
+
+    const inputText =
+        document.getElementById("inputText").value.trim();
+
+    const repeatCount = Number(
+        document.getElementById("repeatCount").value
+    );
+
+    const button = document.getElementById("startBtn");
+    const status = document.getElementById("status");
+    const results = document.getElementById("results");
+    const finalResult = document.getElementById("finalResult");
+    const finalText = document.getElementById("finalText");
+
+    // 입력 검사
+    if (!inputText) {
+        alert("번역할 문장을 입력하세요.");
+        return;
+    }
+
+    if (
+        !Number.isInteger(repeatCount) ||
+        repeatCount < 1 ||
+        repeatCount > 20
+    ) {
+        alert("반복 횟수는 1~20 사이의 정수로 입력하세요.");
+        return;
+    }
+
+    // 초기화
+    results.innerHTML = "";
+    finalResult.classList.add("hidden");
+    finalText.textContent = "";
+
+    button.disabled = true;
+    button.textContent = "번역 진행 중...";
+
+    let currentText = inputText;
+    let previousLanguage = korean;
+    let currentLanguage = korean;
+
+    try {
+
+        // 외국어 연쇄 번역
+        for (let i = 1; i <= repeatCount; i++) {
+
+            currentLanguage =
+                getRandomLanguage(previousLanguage.code);
+
+            status.textContent =
+                `${i}/${repeatCount}회 번역 중... ` +
+                `${previousLanguage.name} → ${currentLanguage.name}`;
+
+            currentText = await translate(
+                currentText,
+                previousLanguage.code,
+                currentLanguage.code
+            );
+
+            addResultCard(
+                i,
+                previousLanguage,
+                currentLanguage,
+                currentText
+            );
+
+            previousLanguage = currentLanguage;
+        }
+
+        // 마지막에 한국어로 번역
+        status.textContent =
+            "마지막 단계: 한국어로 재번역 중...";
+
+        const finalTranslation = await translate(
+            currentText,
+            previousLanguage.code,
+            korean.code
+        );
+
+        addResultCard(
+            repeatCount + 1,
+            previousLanguage,
+            korean,
+            finalTranslation
+        );
+
+        // 최종 결과 표시
+        finalText.textContent = finalTranslation;
+        finalResult.classList.remove("hidden");
+
+        status.textContent = "모든 연쇄 번역이 완료되었습니다.";
+
+    } catch (error) {
+
+        console.error(error);
+
+        status.textContent =
+            "번역 중 오류가 발생했습니다: " + error.message;
+
+        status.classList.add("error");
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "연쇄 번역 시작";
+
+    }
+}
+
+</script>
+</body>
+</html>
