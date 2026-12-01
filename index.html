@@ -71,6 +71,7 @@ input:focus {
     align-items: center;
     gap: 15px;
     margin-top: 20px;
+    flex-wrap: wrap;
 }
 
 input[type="number"] {
@@ -110,6 +111,23 @@ button:disabled {
     color: #a5b4fc;
     margin: 20px 0;
     min-height: 24px;
+    line-height: 1.6;
+}
+
+.progress-container {
+    width: 100%;
+    height: 7px;
+    background: #334155;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 12px 0;
+}
+
+.progress-bar {
+    width: 0%;
+    height: 100%;
+    background: #818cf8;
+    transition: width 0.3s;
 }
 
 .results {
@@ -185,21 +203,34 @@ button:disabled {
     color: #fca5a5;
 }
 
+.success {
+    color: #86efac;
+}
+
 .note {
     font-size: 12px;
     color: #94a3b8;
     margin-top: 15px;
     line-height: 1.6;
 }
+
+.language-count {
+    color: #a5b4fc;
+    font-size: 13px;
+    margin-top: 10px;
+}
+
 </style>
 </head>
 
 <body>
+
 <div class="container">
 
     <h1>🌐 연쇄 번역기</h1>
+
     <p class="subtitle">
-        여러 언어를 거쳐 원래의 한국어로 돌아옵니다.
+        다양한 외국어를 거쳐 원래의 한국어로 돌아옵니다.
     </p>
 
     <div class="panel">
@@ -212,6 +243,7 @@ button:disabled {
         ></textarea>
 
         <div class="settings">
+
             <label for="repeatCount">반복 횟수</label>
 
             <input
@@ -223,59 +255,216 @@ button:disabled {
             />
 
             <span>회 (외국어 번역 횟수)</span>
+
         </div>
+
+        <div class="language-count" id="languageCount"></div>
 
         <button id="startBtn" onclick="startTranslation()">
             연쇄 번역 시작
         </button>
 
         <p class="note">
-            ※ 반복 횟수만큼 외국어로 번역한 뒤 마지막에 한국어로
-            다시 번역합니다.
+            ※ 외국어 번역 횟수만큼 번역한 뒤 마지막에 한국어로 돌아옵니다.
+            번역에 실패한 언어는 다른 언어로 변경하여 재시도합니다.
         </p>
 
     </div>
 
     <div id="status" class="status"></div>
 
+    <div class="progress-container">
+        <div id="progressBar" class="progress-bar"></div>
+    </div>
+
     <div id="results" class="results"></div>
 
     <div id="finalResult" class="final-result hidden">
+
         <h2>🎯 최종 한국어 번역 결과</h2>
+
         <div id="finalText" class="final-text"></div>
+
     </div>
 
 </div>
 
 <script>
 
-// 언어 목록
+// ==========================================
+// 1. 지원 언어 목록
+// ==========================================
+
 const languages = [
-    { code: "en", name: "영어" },
-    { code: "ja", name: "일본어" },
-    { code: "zh-CN", name: "중국어(간체)" },
-    { code: "es", name: "스페인어" },
-    { code: "fr", name: "프랑스어" },
-    { code: "de", name: "독일어" },
-    { code: "ru", name: "러시아어" },
-    { code: "it", name: "이탈리아어" },
-    { code: "pt", name: "포르투갈어" },
-    { code: "vi", name: "베트남어" },
-    { code: "th", name: "태국어" },
-    { code: "id", name: "인도네시아어" },
+
+    { code: "af", name: "아프리칸스어" },
+    { code: "sq", name: "알바니아어" },
+    { code: "am", name: "암하라어" },
     { code: "ar", name: "아랍어" },
-    { code: "hi", name: "힌디어" },
+    { code: "hy", name: "아르메니아어" },
+    { code: "as", name: "아삼어" },
+    { code: "az", name: "아제르바이잔어" },
+    { code: "bm", name: "밤바라어" },
+    { code: "eu", name: "바스크어" },
+    { code: "be", name: "벨라루스어" },
+    { code: "bn", name: "벵골어" },
+    { code: "bs", name: "보스니아어" },
+    { code: "bg", name: "불가리아어" },
+    { code: "my", name: "미얀마어" },
+    { code: "ca", name: "카탈루냐어" },
+    { code: "ceb", name: "세부아노어" },
+    { code: "ny", name: "치체와어" },
+    { code: "zh-CN", name: "중국어(간체)" },
+    { code: "zh-TW", name: "중국어(번체)" },
+    { code: "co", name: "코르시카어" },
+    { code: "hr", name: "크로아티아어" },
+    { code: "cs", name: "체코어" },
+    { code: "da", name: "덴마크어" },
+    { code: "dv", name: "디베히어" },
     { code: "nl", name: "네덜란드어" },
-    { code: "tr", name: "튀르키예어" }
+    { code: "dz", name: "종카어" },
+    { code: "en", name: "영어" },
+    { code: "eo", name: "에스페란토어" },
+    { code: "et", name: "에스토니아어" },
+    { code: "ee", name: "에웨어" },
+    { code: "fil", name: "필리핀어" },
+    { code: "fi", name: "핀란드어" },
+    { code: "fr", name: "프랑스어" },
+    { code: "fy", name: "프리지아어" },
+    { code: "gl", name: "갈리시아어" },
+    { code: "ka", name: "조지아어" },
+    { code: "de", name: "독일어" },
+    { code: "el", name: "그리스어" },
+    { code: "gn", name: "과라니어" },
+    { code: "gu", name: "구자라트어" },
+    { code: "ht", name: "아이티 크리올어" },
+    { code: "ha", name: "하우사어" },
+    { code: "haw", name: "하와이어" },
+    { code: "he", name: "히브리어" },
+    { code: "hi", name: "힌디어" },
+    { code: "hmn", name: "몽족어" },
+    { code: "hu", name: "헝가리어" },
+    { code: "is", name: "아이슬란드어" },
+    { code: "ig", name: "이그보어" },
+    { code: "id", name: "인도네시아어" },
+    { code: "ga", name: "아일랜드어" },
+    { code: "it", name: "이탈리아어" },
+    { code: "ja", name: "일본어" },
+    { code: "jw", name: "자바어" },
+    { code: "kn", name: "칸나다어" },
+    { code: "kk", name: "카자흐어" },
+    { code: "km", name: "크메르어" },
+    { code: "rw", name: "키냐르완다어" },
+    { code: "gom", name: "콘카니어" },
+    { code: "ko", name: "한국어" },
+    { code: "ku", name: "쿠르드어" },
+    { code: "ky", name: "키르기스어" },
+    { code: "lo", name: "라오어" },
+    { code: "la", name: "라틴어" },
+    { code: "lv", name: "라트비아어" },
+    { code: "lt", name: "리투아니아어" },
+    { code: "lb", name: "룩셈부르크어" },
+    { code: "mk", name: "마케도니아어" },
+    { code: "mg", name: "마다가스카르어" },
+    { code: "ms", name: "말레이어" },
+    { code: "ml", name: "말라얄람어" },
+    { code: "mt", name: "몰타어" },
+    { code: "mi", name: "마오리어" },
+    { code: "mr", name: "마라티어" },
+    { code: "mn", name: "몽골어" },
+    { code: "ne", name: "네팔어" },
+    { code: "no", name: "노르웨이어" },
+    { code: "or", name: "오디아어" },
+    { code: "om", name: "오로모어" },
+    { code: "ps", name: "파슈토어" },
+    { code: "fa", name: "페르시아어" },
+    { code: "pl", name: "폴란드어" },
+    { code: "pt", name: "포르투갈어" },
+    { code: "pa", name: "펀자브어" },
+    { code: "qu", name: "케추아어" },
+    { code: "ro", name: "루마니아어" },
+    { code: "ru", name: "러시아어" },
+    { code: "sm", name: "사모아어" },
+    { code: "sa", name: "산스크리트어" },
+    { code: "gd", name: "스코틀랜드 게일어" },
+    { code: "sr", name: "세르비아어" },
+    { code: "st", name: "소토어" },
+    { code: "sn", name: "쇼나어" },
+    { code: "sd", name: "신디어" },
+    { code: "si", name: "싱할라어" },
+    { code: "sk", name: "슬로바키아어" },
+    { code: "sl", name: "슬로베니아어" },
+    { code: "so", name: "소말리어" },
+    { code: "es", name: "스페인어" },
+    { code: "su", name: "순다어" },
+    { code: "sw", name: "스와힐리어" },
+    { code: "sv", name: "스웨덴어" },
+    { code: "tg", name: "타지크어" },
+    { code: "ta", name: "타밀어" },
+    { code: "tt", name: "타타르어" },
+    { code: "te", name: "텔루구어" },
+    { code: "th", name: "태국어" },
+    { code: "bo", name: "티베트어" },
+    { code: "ti", name: "티그리냐어" },
+    { code: "tr", name: "튀르키예어" },
+    { code: "tk", name: "투르크멘어" },
+    { code: "uk", name: "우크라이나어" },
+    { code: "ur", name: "우르두어" },
+    { code: "ug", name: "위구르어" },
+    { code: "uz", name: "우즈베크어" },
+    { code: "vi", name: "베트남어" },
+    { code: "cy", name: "웨일스어" },
+    { code: "xh", name: "코사어" },
+    { code: "yi", name: "이디시어" },
+    { code: "yo", name: "요루바어" },
+    { code: "zu", name: "줄루어" }
+
 ];
 
-// 한국어 정보
+// 한국어
 const korean = {
     code: "ko",
     name: "한국어"
 };
 
-// Google 번역 API 호출
+document.getElementById("languageCount").textContent =
+    `현재 등록된 언어: ${languages.length}개`;
+
+
+// ==========================================
+// 2. 공통 함수
+// ==========================================
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// 배열에서 무작위 요소 선택
+function randomItem(array) {
+    const index = Math.floor(Math.random() * array.length);
+    return array[index];
+}
+
+// 언어 선택
+function getRandomLanguage(previousCode, excludedCodes = []) {
+
+    const candidates = languages.filter(lang =>
+        lang.code !== previousCode &&
+        !excludedCodes.includes(lang.code)
+    );
+
+    if (candidates.length === 0) {
+        return null;
+    }
+
+    return randomItem(candidates);
+}
+
+
+// ==========================================
+// 3. Google 번역 API
+// ==========================================
+
 async function translate(text, from, to) {
 
     const params = new URLSearchParams({
@@ -293,9 +482,13 @@ async function translate(text, from, to) {
     const response = await fetch(url);
 
     if (!response.ok) {
-        throw new Error(
-            `번역 API 오류: HTTP ${response.status}`
+        const error = new Error(
+            `HTTP ${response.status}`
         );
+
+        error.status = response.status;
+
+        throw error;
     }
 
     const data = await response.json();
@@ -315,21 +508,123 @@ async function translate(text, from, to) {
     return result;
 }
 
-// 이전 언어와 다른 언어 무작위 선택
-function getRandomLanguage(previousCode) {
 
-    const candidates = languages.filter(
-        lang => lang.code !== previousCode
-    );
+// ==========================================
+// 4. 일시적 오류 재시도
+// ==========================================
 
-    const index = Math.floor(
-        Math.random() * candidates.length
-    );
+async function translateWithRetry(text, from, to) {
 
-    return candidates[index];
+    const maxAttempts = 2;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+
+        try {
+
+            return await translate(text, from, to);
+
+        } catch (error) {
+
+            console.warn(
+                `${from} → ${to} 실패 (${attempt}회):`,
+                error
+            );
+
+            const temporaryError =
+                !error.status ||
+                error.status === 429 ||
+                error.status >= 500;
+
+            // 일시적 오류가 아니면 재시도하지 않음
+            if (!temporaryError) {
+                throw error;
+            }
+
+            if (attempt === maxAttempts) {
+                throw error;
+            }
+
+            await sleep(1500 * attempt);
+        }
+    }
+
 }
 
-// 결과 카드 추가
+
+// ==========================================
+// 5. 실패한 언어를 건너뛰고 다른 언어 선택
+// ==========================================
+
+async function translateWithAlternative(
+    text,
+    from,
+    previousCode,
+    maxLanguageAttempts = 8
+) {
+
+    const excludedCodes = [];
+
+    for (
+        let attempt = 1;
+        attempt <= maxLanguageAttempts;
+        attempt++
+    ) {
+
+        const target = getRandomLanguage(
+            previousCode,
+            excludedCodes
+        );
+
+        if (!target) {
+            break;
+        }
+
+        excludedCodes.push(target.code);
+
+        try {
+
+            updateStatus(
+                `${from.name} → ${target.name} 번역 시도 중... ` +
+                `(언어 후보 ${attempt}/${maxLanguageAttempts})`
+            );
+
+            const result = await translateWithRetry(
+                text,
+                from.code,
+                target.code
+            );
+
+            return {
+                language: target,
+                text: result
+            };
+
+        } catch (error) {
+
+            console.warn(
+                `${target.name} 번역 실패. 다른 언어를 선택합니다.`,
+                error
+            );
+
+            updateStatus(
+                `${target.name} 번역 실패. 다른 언어를 선택합니다.`
+            );
+
+            await sleep(500);
+        }
+    }
+
+    throw new Error(
+        "여러 언어로 번역을 시도했지만 성공하지 못했습니다. " +
+        "잠시 후 다시 시도해 주세요."
+    );
+}
+
+
+// ==========================================
+// 6. 결과 카드
+// ==========================================
+
 function addResultCard(step, from, to, text) {
 
     const results = document.getElementById("results");
@@ -343,11 +638,14 @@ function addResultCard(step, from, to, text) {
 
     const routeElement = document.createElement("div");
     routeElement.className = "route";
+
     routeElement.textContent =
         `${from.name} → ${to.name}`;
 
     const translationElement = document.createElement("div");
     translationElement.className = "translation";
+
+    // 사용자 입력이나 번역 결과를 HTML로 해석하지 않음
     translationElement.textContent = text;
 
     card.appendChild(stepElement);
@@ -357,7 +655,73 @@ function addResultCard(step, from, to, text) {
     results.appendChild(card);
 }
 
-// 연쇄 번역 시작
+
+// ==========================================
+// 7. 진행 상황 표시
+// ==========================================
+
+function updateStatus(message) {
+
+    const status = document.getElementById("status");
+
+    status.textContent = message;
+}
+
+function updateProgress(current, total) {
+
+    const progressBar =
+        document.getElementById("progressBar");
+
+    const percentage =
+        Math.round((current / total) * 100);
+
+    progressBar.style.width = percentage + "%";
+}
+
+
+// ==========================================
+// 8. 최종 한국어 번역
+// ==========================================
+
+async function translateToKorean(text, from) {
+
+    let lastError;
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+
+        try {
+
+            updateStatus(
+                `최종 한국어 번역 중... (${attempt}/3)`
+            );
+
+            return await translate(text, from.code, korean.code);
+
+        } catch (error) {
+
+            lastError = error;
+
+            const temporaryError =
+                !error.status ||
+                error.status === 429 ||
+                error.status >= 500;
+
+            if (!temporaryError || attempt === 3) {
+                break;
+            }
+
+            await sleep(1500 * attempt);
+        }
+    }
+
+    throw lastError;
+}
+
+
+// ==========================================
+// 9. 연쇄 번역 시작
+// ==========================================
+
 async function startTranslation() {
 
     const inputText =
@@ -367,11 +731,24 @@ async function startTranslation() {
         document.getElementById("repeatCount").value
     );
 
-    const button = document.getElementById("startBtn");
-    const status = document.getElementById("status");
-    const results = document.getElementById("results");
-    const finalResult = document.getElementById("finalResult");
-    const finalText = document.getElementById("finalText");
+    const button =
+        document.getElementById("startBtn");
+
+    const status =
+        document.getElementById("status");
+
+    const results =
+        document.getElementById("results");
+
+    const finalResult =
+        document.getElementById("finalResult");
+
+    const finalText =
+        document.getElementById("finalText");
+
+    const progressBar =
+        document.getElementById("progressBar");
+
 
     // 입력 검사
     if (!inputText) {
@@ -388,56 +765,92 @@ async function startTranslation() {
         return;
     }
 
-    // 초기화
+
+    // 화면 초기화
     results.innerHTML = "";
+
     finalResult.classList.add("hidden");
+
     finalText.textContent = "";
 
+    status.classList.remove("error");
+    status.classList.remove("success");
+
+    progressBar.style.width = "0%";
+
+
     button.disabled = true;
+
     button.textContent = "번역 진행 중...";
 
+
+    // 현재 번역 상태
     let currentText = inputText;
+
     let previousLanguage = korean;
-    let currentLanguage = korean;
+
+    const totalSteps = repeatCount + 1;
+
 
     try {
 
+        // ------------------------------
         // 외국어 연쇄 번역
+        // ------------------------------
+
         for (let i = 1; i <= repeatCount; i++) {
 
-            currentLanguage =
-                getRandomLanguage(previousLanguage.code);
+            updateProgress(i - 1, totalSteps);
 
-            status.textContent =
-                `${i}/${repeatCount}회 번역 중... ` +
-                `${previousLanguage.name} → ${currentLanguage.name}`;
-
-            currentText = await translate(
-                currentText,
-                previousLanguage.code,
-                currentLanguage.code
+            updateStatus(
+                `${i}/${repeatCount}회 번역 준비 중...`
             );
 
+            // 직전 언어와 다른 언어를 선택
+            const result = await translateWithAlternative(
+                currentText,
+                previousLanguage,
+                previousLanguage.code,
+                8
+            );
+
+            // 번역 결과 갱신
+            currentText = result.text;
+
+            // 사용한 언어 갱신
+            const nextLanguage = result.language;
+
+            // 결과 카드 추가
             addResultCard(
                 i,
                 previousLanguage,
-                currentLanguage,
+                nextLanguage,
                 currentText
             );
 
-            previousLanguage = currentLanguage;
+            // 다음 단계의 이전 언어 갱신
+            previousLanguage = nextLanguage;
+
+            updateProgress(i, totalSteps);
+
+            await sleep(200);
         }
 
-        // 마지막에 한국어로 번역
-        status.textContent =
-            "마지막 단계: 한국어로 재번역 중...";
 
-        const finalTranslation = await translate(
-            currentText,
-            previousLanguage.code,
-            korean.code
+        // ------------------------------
+        // 최종 한국어 번역
+        // ------------------------------
+
+        updateStatus(
+            "마지막 단계: 한국어로 재번역 중..."
         );
 
+        const finalTranslation = await translateToKorean(
+            currentText,
+            previousLanguage
+        );
+
+        // 마지막 번역 카드
         addResultCard(
             repeatCount + 1,
             previousLanguage,
@@ -445,11 +858,21 @@ async function startTranslation() {
             finalTranslation
         );
 
+
+        // ------------------------------
         // 최종 결과 표시
+        // ------------------------------
+
         finalText.textContent = finalTranslation;
+
         finalResult.classList.remove("hidden");
 
-        status.textContent = "모든 연쇄 번역이 완료되었습니다.";
+        updateProgress(totalSteps, totalSteps);
+
+        status.textContent =
+            "모든 연쇄 번역이 완료되었습니다.";
+
+        status.classList.add("success");
 
     } catch (error) {
 
@@ -463,11 +886,14 @@ async function startTranslation() {
     } finally {
 
         button.disabled = false;
+
         button.textContent = "연쇄 번역 시작";
 
     }
+
 }
 
 </script>
+
 </body>
 </html>
